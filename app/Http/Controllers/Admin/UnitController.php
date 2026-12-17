@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUnitRequest;
 use App\Http\Requests\Admin\UpdateUnitRequest;
+use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Game;
 use App\Models\TasmotaDevice;
@@ -90,6 +91,21 @@ class UnitController extends Controller
 
     public function destroy(Unit $unit): RedirectResponse
     {
+        if ($unit->activeRentalSession()->exists()) {
+            return redirect()->route('admin.units.index')
+                ->with('error', "Unit {$unit->name} sedang dipakai rental aktif. Selesaikan rental-nya dulu sebelum menghapus unit.");
+        }
+
+        $upcomingBookings = $unit->bookings()
+            ->whereIn('status', [Booking::STATUS_PENDING, Booking::STATUS_CONFIRMED])
+            ->where('end_time', '>', now())
+            ->count();
+
+        if ($upcomingBookings > 0) {
+            return redirect()->route('admin.units.index')
+                ->with('error', "Unit {$unit->name} masih punya {$upcomingBookings} booking yang belum selesai. Batalkan atau selesaikan booking-nya dulu sebelum menghapus unit.");
+        }
+
         $unit->delete();
 
         return redirect()->route('admin.units.index')->with('status', "Unit {$unit->name} berhasil dihapus.");

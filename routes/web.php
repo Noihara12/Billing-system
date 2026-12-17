@@ -85,6 +85,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::prefix('rentals')->name('rentals.')->group(function () {
         Route::get('/', [RentalController::class, 'index'])->name('index');
         Route::get('data', [RentalController::class, 'data'])->name('data');
+        Route::patch('{rental}/extend', [RentalController::class, 'extend'])->name('extend');
         Route::patch('{rental}/complete', [RentalController::class, 'complete'])->name('complete');
         Route::patch('{rental}/cancel', [RentalController::class, 'cancel'])->name('cancel');
     });

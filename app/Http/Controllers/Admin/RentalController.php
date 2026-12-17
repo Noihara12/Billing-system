@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ExtendRentalRequest;
 use App\Models\RentalSession;
 use App\Models\Unit;
 use App\Services\RentalService;
@@ -28,6 +29,13 @@ class RentalController extends Controller
         return response($this->renderCards($this->monitoredUnits()));
     }
 
+    public function extend(ExtendRentalRequest $request, RentalSession $rental, RentalService $rentalService): RedirectResponse
+    {
+        $rental = $rentalService->extend($rental, $request->integer('price_list_id'));
+
+        return back()->with('status', "Waktu rental unit {$rental->unit->name} ditambah. Selesai jam {$rental->rental_end_time->format('H:i')}.");
+    }
+
     public function complete(RentalSession $rental, RentalService $rentalService): RedirectResponse
     {
         $rentalService->complete($rental);
@@ -50,7 +58,11 @@ class RentalController extends Controller
     private function monitoredUnits(): Collection
     {
         return Unit::query()
-            ->with(['category', 'activeRentalSession.user'])
+            ->with([
+                'category',
+                'activeRentalSession.user',
+                'priceLists' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('duration_minutes'),
+            ])
             ->where(function ($q) {
                 $q->where('is_active', true)
                     ->orWhereHas('rentalSessions', fn ($q2) => $q2->where('status', RentalSession::STATUS_ACTIVE));
