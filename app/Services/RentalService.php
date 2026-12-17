@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\RentalSession;
 use App\Models\Unit;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -27,6 +28,12 @@ class RentalService
         if ($booking->rentalSession()->exists()) {
             throw ValidationException::withMessages([
                 'booking' => 'Booking ini sudah memiliki sesi rental.',
+            ]);
+        }
+
+        if ($booking->unit === null || $booking->unit->trashed()) {
+            throw ValidationException::withMessages([
+                'booking' => 'Unit pada booking ini sudah dihapus. Batalkan booking lalu buatkan unit pengganti untuk customer.',
             ]);
         }
 
@@ -103,6 +110,45 @@ class RentalService
 
             // Auto Power ON jika dikonfigurasi
             $this->triggerPowerOn($session);
+
+            return $session;
+        });
+    }
+
+    /**
+     * Tambah waktu rental yang sedang berjalan. Durasi paket ditambahkan ke jam selesai saat ini,
+     * jadi sisa waktu tidak hilang (sisa 10 menit + paket 1 jam = sisa 1 jam 10 menit).
+     */
+    public function extend(RentalSession $session, int $priceListId): RentalSession
+    {
+        return DB::transaction(function () use ($session, $priceListId) {
+            $session = RentalSession::query()->lockForUpdate()->findOrFail($session->id);
+
+            $this->assertActive($session);
+
+            if ($session->rental_end_time->lte(now())) {
+                throw ValidationException::withMessages([
+                    'price_list_id' => 'Waktu rental ini sudah habis. Silakan mulai rental baru.',
+                ]);
+            }
+
+            $priceList = $session->unit->findActivePriceList($priceListId);
+
+            if (! $priceList) {
+                throw ValidationException::withMessages([
+                    'price_list_id' => 'Durasi & harga yang dipilih tidak berlaku untuk kategori unit ini.',
+                ]);
+            }
+
+            $newEnd = $session->rental_end_time->copy()->addMinutes($priceList->duration_minutes);
+
+            $this->assertExtensionFitsBeforeNextBooking($session, $newEnd);
+
+            $session->update([
+                'rental_end_time' => $newEnd,
+                'duration_minutes' => $session->duration_minutes + $priceList->duration_minutes,
+                'total_price' => $session->total_price + $priceList->price,
+            ]);
 
             return $session;
         });
@@ -222,6 +268,34 @@ class RentalService
         $message = $availableMinutes > 0
             ? "Unit ini ada booking {$nextBooking->booking_code} jam {$nextBooking->start_time->format('H:i')}. Durasi walk-in maksimal {$availableMinutes} menit."
             : "Unit ini ada booking {$nextBooking->booking_code} jam {$nextBooking->start_time->format('H:i')}, tidak bisa dipakai walk-in sekarang.";
+
+        throw ValidationException::withMessages(['price_list_id' => $message]);
+    }
+
+    /**
+     * Tolak tambah waktu bila jam selesai baru (plus jeda persiapan) menabrak booking lain di unit yang sama.
+     */
+    private function assertExtensionFitsBeforeNextBooking(RentalSession $session, Carbon $newEnd): void
+    {
+        $nextBooking = Booking::query()
+            ->where('unit_id', $session->unit_id)
+            ->whereIn('status', [Booking::STATUS_PENDING, Booking::STATUS_CONFIRMED])
+            ->when($session->booking_id, fn ($q) => $q->whereKeyNot($session->booking_id))
+            ->where('end_time', '>', now())
+            ->where('start_time', '<', $newEnd->copy()->addMinutes(BookingService::BOOKED_LEAD_MINUTES))
+            ->orderBy('start_time')
+            ->first();
+
+        if (! $nextBooking) {
+            return;
+        }
+
+        $latestEnd = $nextBooking->start_time->copy()->subMinutes(BookingService::BOOKED_LEAD_MINUTES);
+        $maxExtraMinutes = max(0, (int) floor($session->rental_end_time->diffInMinutes($latestEnd, false)));
+
+        $message = $maxExtraMinutes > 0
+            ? "Unit ini ada booking {$nextBooking->booking_code} jam {$nextBooking->start_time->format('H:i')}. Tambahan waktu maksimal {$maxExtraMinutes} menit."
+            : "Unit ini ada booking {$nextBooking->booking_code} jam {$nextBooking->start_time->format('H:i')}, waktu tidak bisa ditambah.";
 
         throw ValidationException::withMessages(['price_list_id' => $message]);
     }

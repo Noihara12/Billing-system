@@ -68,6 +68,26 @@
                     </dl>
 
                     <div class="mt-5 pt-4 border-t border-slate-800">
+                        @if ($unit->priceLists->isNotEmpty())
+                            {{-- Refresh otomatis kartu ditunda selama panel ini terbuka (lihat refreshRentalsFragment). --}}
+                            <details class="mb-2 group" data-extend-rental>
+                                <summary class="list-none cursor-pointer w-full text-center rounded-lg bg-slate-800 hover:bg-brand-600 text-slate-200 hover:text-white text-sm font-medium py-2.5 transition">
+                                    + Tambah Waktu
+                                </summary>
+                                <form method="POST" action="{{ route('admin.rentals.extend', $rental) }}" class="mt-2 flex gap-2">
+                                    @csrf
+                                    @method('PATCH')
+                                    <select name="price_list_id" required aria-label="Durasi tambahan" class="flex-1 min-w-0 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 text-sm px-2 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                        @foreach ($unit->priceLists as $priceList)
+                                            <option value="{{ $priceList->id }}">{{ $priceList->label }} — Rp {{ number_format($priceList->price, 0, ',', '.') }}</option>
+                                        @endforeach
+                                    </select>
+                                    <button type="submit" class="shrink-0 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium px-3 py-2 transition">
+                                        Tambah
+                                    </button>
+                                </form>
+                            </details>
+                        @endif
                         <form method="POST" action="{{ route('admin.rentals.complete', $rental) }}">
                             @csrf
                             @method('PATCH')

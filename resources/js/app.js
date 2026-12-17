@@ -203,6 +203,9 @@ async function refreshRentalsFragment(container) {
     const endpoint = container.dataset.fragmentEndpoint;
     if (!endpoint) return;
 
+    // Jangan timpa kartu saat admin sedang memilih durasi tambah waktu.
+    if (container.querySelector('details[data-extend-rental][open]')) return;
+
     try {
         const res = await fetch(endpoint);
         if (!res.ok) return;

@@ -42,9 +42,12 @@ class RentalSession extends Model
         return $this->belongsTo(Booking::class);
     }
 
+    /**
+     * Unit ikut yang sudah di-soft delete, agar riwayat rental tetap bisa menampilkan unitnya.
+     */
     public function unit(): BelongsTo
     {
-        return $this->belongsTo(Unit::class);
+        return $this->belongsTo(Unit::class)->withTrashed();
     }
 
     public function user(): BelongsTo

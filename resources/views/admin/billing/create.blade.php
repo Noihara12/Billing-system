@@ -21,16 +21,25 @@
                         <tr>
                             <td class="px-5 py-3 font-mono text-xs text-slate-300">{{ $booking->booking_code }}</td>
                             <td class="px-5 py-3 text-slate-200">{{ $booking->customer_name }}</td>
-                            <td class="px-5 py-3 text-slate-400">{{ $booking->unit->name }}</td>
+                            <td class="px-5 py-3 text-slate-400">
+                                {{ $booking->unit?->name ?? 'Unit tidak ditemukan' }}
+                                @if ($booking->unit?->trashed())
+                                    <span class="block text-xs text-rose-400">unit sudah dihapus</span>
+                                @endif
+                            </td>
                             <td class="px-5 py-3 text-slate-400">{{ $booking->booking_date->format('d M Y') }} {{ $booking->start_time->format('H:i') }}</td>
                             <td class="px-5 py-3 text-slate-400">{{ round($booking->duration_minutes / 60, 1) }} Jam</td>
                             <td class="px-5 py-3 text-right">
-                                <form method="POST" action="{{ route('admin.billing.start-from-booking', $booking) }}">
-                                    @csrf
-                                    <button type="submit" class="rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-medium px-3 py-1.5 transition">
-                                        START RENTAL
-                                    </button>
-                                </form>
+                                @if ($booking->unit === null || $booking->unit->trashed())
+                                    <span class="text-xs text-slate-500">Unit dihapus — batalkan booking ini</span>
+                                @else
+                                    <form method="POST" action="{{ route('admin.billing.start-from-booking', $booking) }}">
+                                        @csrf
+                                        <button type="submit" class="rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-medium px-3 py-1.5 transition">
+                                            START RENTAL
+                                        </button>
+                                    </form>
+                                @endif
                             </td>
                         </tr>
                     @empty

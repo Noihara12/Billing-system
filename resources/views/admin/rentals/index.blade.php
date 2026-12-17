@@ -6,6 +6,12 @@
         </a>
     </div>
 
+    @if ($errors->any())
+        <div class="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400 text-sm px-4 py-3">
+            {{ $errors->first() }}
+        </div>
+    @endif
+
     <div data-rentals-fragment data-fragment-endpoint="{{ route('admin.rentals.data') }}">
         @include('admin.rentals._cards')
     </div>
